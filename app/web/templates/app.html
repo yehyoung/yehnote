@@ -1,0 +1,1063 @@
+{{define "title"}}筆記 · {{.Site}}{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="https://unpkg.com/vditor@3.10.6/dist/index.css">
+{{end}}
+
+{{define "topnav_left"}}
+  {{if index .Data "NoteID"}}
+    <div class="topnav-actions">
+      <button id="btn-preview" class="topnav-btn" title="瀏覽模式 (Esc 退出)">👁 瀏覽</button>
+      <a id="btn-play" href="/p/{{index .Data "NoteID"}}" target="_blank" rel="noopener" class="topnav-btn" title="投影片播放(新分頁)">▶ 播放</a>
+      <button id="btn-help" class="topnav-btn" title="Markdown / LaTeX / Mermaid 速查">❓</button>
+    </div>
+  {{end}}
+{{end}}
+
+{{define "content"}}
+<div id="toast-wrap" class="toast-wrap"></div>
+
+<div id="share-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>共享 <span id="share-nb-name"></span></h2>
+      <button id="share-close" class="icon-btn" title="關閉">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted">把這個筆記本分享給其他使用者。對方會在自己的左欄看到此筆記本(用 📂 / 📖 圖示標示)。</p>
+      <h3 class="share-section">已分享給</h3>
+      <ul id="share-list" class="share-list"></ul>
+      <h3 class="share-section">新增分享</h3>
+      <div class="share-add-row">
+        <input id="share-username" type="text" placeholder="對方的帳號" autocomplete="off">
+        <select id="share-perm">
+          <option value="read">📖 唯讀</option>
+          <option value="write">✎ 可編輯</option>
+        </select>
+        <button id="share-add-btn" class="primary">加入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="dialog" class="modal" hidden>
+  <div class="modal-card dialog-card">
+    <div class="modal-head">
+      <h2 id="dialog-title">標題</h2>
+    </div>
+    <div class="modal-body">
+      <p id="dialog-message"></p>
+      <input id="dialog-input" type="text" hidden>
+    </div>
+    <div class="dialog-foot">
+      <button id="dialog-cancel" type="button">取消</button>
+      <button id="dialog-ok" type="button" class="primary">確定</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <aside class="nav">
+    <ul class="nav-special">
+      <li class="nav-item" data-view="all" title="顯示所有未刪除筆記">
+        <span class="ico">📝</span>所有筆記
+        <span class="count" data-count="all"></span>
+      </li>
+      <li class="nav-item" data-view="starred" title="顯示加星標的筆記">
+        <span class="ico">⭐</span>加星筆記
+        <span class="count" data-count="starred"></span>
+      </li>
+    </ul>
+
+    <div class="nav-section">
+      <div class="nav-header">
+        <span>筆記本</span>
+        <button id="btn-new-notebook" class="add-btn" title="新增筆記本" aria-label="新增筆記本">＋</button>
+      </div>
+      <ul id="nav-notebooks" class="nav-list"></ul>
+      <div class="nav-item nav-sub" data-view="unfiled" title="尚未歸入任何筆記本的筆記">
+        <span class="ico">📥</span>未分類
+        <span class="count" data-count="unfiled"></span>
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-header"><span>標籤</span></div>
+      <ul id="nav-tags" class="nav-list"></ul>
+    </div>
+
+    <ul class="nav-special bottom">
+      <li class="nav-item" data-view="trash" title="可在此復原或永久刪除筆記">
+        <span class="ico">🗑️</span>廢紙簍
+        <span class="count" data-count="trash"></span>
+      </li>
+    </ul>
+  </aside>
+
+  <aside class="list-pane">
+    <div class="list-head">
+      <div class="btn-new-wrap">
+        <button id="btn-new" class="primary block" title="從範本建立新筆記">＋ 新筆記 ▾</button>
+        <ul id="template-menu" class="template-menu" hidden>
+          {{range .Data.Templates}}
+            <li data-tpl="{{.Key}}" title="{{.Label}}">{{.Label}}</li>
+          {{end}}
+        </ul>
+      </div>
+      <input id="search-box" type="search" placeholder="搜尋全文..." autocomplete="off" title="輸入關鍵字搜尋你所有筆記的標題與內容(支援中英文)">
+      <div id="list-title" class="muted">所有筆記</div>
+    </div>
+    <ul id="note-list" class="note-list"></ul>
+  </aside>
+
+  <section class="editor-pane">
+    {{$id := index .Data "NoteID"}}
+    {{if $id}}
+      <div id="shared-banner" class="shared-banner" hidden></div>
+      <div class="editor-head">
+        <input id="note-title" placeholder="標題">
+        <select id="note-notebook" title="移動到筆記本"></select>
+        <select id="note-visibility" title="可見度">
+          <option value="private">🔒 私人</option>
+          <option value="shared">🔗 連結分享</option>
+          <option value="public">🌐 公開</option>
+        </select>
+        <button id="btn-star" class="icon-btn star" title="加星">☆</button>
+        <span id="save-status" class="muted">準備就緒</span>
+        <button id="btn-trash" class="danger small">🗑 刪除</button>
+        <button id="btn-restore" class="primary small" hidden>復原</button>
+        <button id="btn-purge" class="danger small" hidden>永久刪除</button>
+      </div>
+      <div class="editor-tags">
+        <span class="muted">標籤:</span>
+        <input id="note-tags" placeholder="以空白或逗號分隔...">
+        <span id="share-area" class="share-area" hidden>
+          <a id="share-link" href="" target="_blank" rel="noopener">🔗 開啟分享連結</a>
+          <button id="btn-copy-share" class="small" type="button">複製連結</button>
+        </span>
+      </div>
+      <div id="vditor"></div>
+      <div id="preview" class="markdown-body" hidden></div>
+      <div id="zoom-control" class="zoom-control" hidden>
+        <button id="zoom-out" type="button" title="縮小 (滾輪向下)">−</button>
+        <span id="zoom-level">100%</span>
+        <button id="zoom-in" type="button" title="放大 (滾輪向上)">+</button>
+        <button id="zoom-reset" type="button" title="重置為 100%">↺</button>
+      </div>
+
+      <div id="help-modal" class="modal" hidden>
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2>Markdown / LaTeX / Mermaid 速查</h2>
+            <button id="btn-close-help" class="icon-btn" title="關閉">×</button>
+          </div>
+          <div class="modal-body">
+            <h3>基本格式</h3>
+            <table class="cheat">
+              <thead><tr><th>語法</th><th>效果</th></tr></thead>
+              <tbody>
+                <tr><td><code># 標題</code> ~ <code>###### 標題</code></td><td>標題 1 ~ 6 級</td></tr>
+                <tr><td><code>**粗體**</code></td><td><strong>粗體</strong></td></tr>
+                <tr><td><code>*斜體*</code></td><td><em>斜體</em></td></tr>
+                <tr><td><code>~~刪除線~~</code></td><td><del>刪除線</del></td></tr>
+                <tr><td><code>==標記==</code></td><td><mark>標記</mark></td></tr>
+                <tr><td><code>`程式碼`</code></td><td><code>程式碼</code></td></tr>
+                <tr><td><code>[文字](URL)</code></td><td>超連結</td></tr>
+                <tr><td><code>![alt](URL)</code></td><td>圖片(也可 Ctrl+V 貼)</td></tr>
+                <tr><td><code>&gt; 引用</code></td><td>引用區塊</td></tr>
+                <tr><td><code>---</code></td><td>水平線</td></tr>
+              </tbody>
+            </table>
+
+            <h3>清單</h3>
+            <table class="cheat">
+              <tbody>
+                <tr><td><code>- 項目</code> 或 <code>* 項目</code></td><td>無序清單</td></tr>
+                <tr><td><code>1. 項目</code></td><td>有序清單</td></tr>
+                <tr><td><code>- [ ] 待辦</code></td><td>未完成待辦</td></tr>
+                <tr><td><code>- [x] 完成</code></td><td>已完成待辦</td></tr>
+              </tbody>
+            </table>
+
+            <h3>程式碼區塊</h3>
+            <pre><code>```javascript
+const x = 42;
+```</code></pre>
+
+            <h3>表格</h3>
+            <pre><code>| 欄1 | 欄2 |
+| :--- | ---: |
+| A | 右對齊 |</code></pre>
+
+            <h3>LaTeX 數學公式</h3>
+            <table class="cheat">
+              <tbody>
+                <tr><td><code>$E=mc^2$</code></td><td>行內公式</td></tr>
+                <tr><td><code>$$ ... $$</code></td><td>區塊公式(獨立成段)</td></tr>
+                <tr><td><code>\frac{a}{b}</code></td><td>分數</td></tr>
+                <tr><td><code>\sqrt{x}</code></td><td>根號</td></tr>
+                <tr><td><code>x^2 / x_i</code></td><td>上標 / 下標</td></tr>
+                <tr><td><code>\sum_{i=1}^n</code></td><td>求和</td></tr>
+                <tr><td><code>\int_a^b</code></td><td>積分</td></tr>
+                <tr><td><code>\forall \exists</code></td><td>邏輯量詞</td></tr>
+                <tr><td><code>\in \notin \subset \cup \cap</code></td><td>集合符號</td></tr>
+                <tr><td><code>\alpha \beta \pi \theta</code></td><td>希臘字母</td></tr>
+                <tr><td><code>\mathbb{R} \mathbb{N} \mathbb{Z}</code></td><td>數系符號</td></tr>
+              </tbody>
+            </table>
+
+            <h3>Mermaid 圖表</h3>
+            <p class="muted">用 <code>```mermaid</code> 開頭、<code>```</code> 結尾包覆,支援:</p>
+            <ul>
+              <li><code>graph TD</code> / <code>graph LR</code> — 流程圖</li>
+              <li><code>sequenceDiagram</code> — 循序(時序)圖</li>
+              <li><code>classDiagram</code> — UML 類別圖</li>
+              <li><code>gantt</code> — 甘特圖</li>
+              <li><code>erDiagram</code> — 實體關係圖</li>
+              <li><code>pie</code> — 圓餅圖</li>
+              <li><code>stateDiagram-v2</code> — 狀態機</li>
+            </ul>
+            <pre><code>```mermaid
+graph LR
+    A[開始] --&gt; B{條件}
+    B --&gt;|是| C[執行]
+```</code></pre>
+
+            <h3>投影片播放</h3>
+            <p class="muted">點 topnav 的 <strong>▶ 播放</strong> 把筆記變成 reveal.js 投影片。鍵盤快捷鍵:</p>
+            <table class="cheat">
+              <tbody>
+                <tr><td>整行只有 <code>---</code></td><td>水平切換到下一張投影片</td></tr>
+                <tr><td>整行只有 <code>----</code></td><td>垂直切換(同主題下層)</td></tr>
+                <tr><td><kbd>F</kbd></td><td>全螢幕</td></tr>
+                <tr><td><kbd>S</kbd></td><td>講者備註模式</td></tr>
+                <tr><td><kbd>Esc</kbd></td><td>投影片總覽</td></tr>
+                <tr><td><kbd>?</kbd></td><td>顯示所有快捷鍵</td></tr>
+              </tbody>
+            </table>
+            <pre><code>第一張內容...
+
+---
+
+第二張內容...
+
+---
+
+第三張...
+（垂直切換)
+
+----
+
+第三張的下層</code></pre>
+
+            <h3>提示</h3>
+            <ul>
+              <li>編輯時自動儲存(800ms 後)</li>
+              <li>「＋ 新筆記 ▾」內有 8 種範本可直接套用</li>
+              <li>切到 🌐 公開後可分享 <code>/n/{id}</code> 連結給任何人</li>
+              <li>個人主頁:<code>/@username</code>,RSS 訂閱:<code>/feed/username</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    {{else}}
+      <div class="welcome">
+        <h2>歡迎,@{{.User.Username}}</h2>
+        <p class="muted">在左側點 <strong>＋ 新筆記</strong> 或在筆記本/標籤裡選一篇。</p>
+        <ul class="muted">
+          <li>LaTeX:<code>$E=mc^2$</code></li>
+          <li>Mermaid 流程圖:<code>```mermaid</code> 區塊</li>
+          <li>Ctrl+V 直接貼圖</li>
+          <li>左欄可建立筆記本、標籤自動同步</li>
+          <li>刪除是「移到廢紙簍」,可在廢紙簍復原或永久刪除</li>
+        </ul>
+      </div>
+    {{end}}
+  </section>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script src="https://unpkg.com/vditor@3.10.6/dist/index.min.js"></script>
+<script>
+const NOTE_ID = {{with index .Data "NoteID"}}{{.}}{{else}}""{{end}};
+
+// ───── State ─────
+const VIEW_KEY = 'yehnote_view';
+let currentView = localStorage.getItem(VIEW_KEY) || 'all';
+let notebooksCache = [];
+let currentNote = null;
+
+// ───── Helpers ─────
+const $ = (s, root=document) => root.querySelector(s);
+const $$ = (s, root=document) => Array.from(root.querySelectorAll(s));
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ───── Toast ─────
+function toast(msg, type = 'info', ms = 2400) {
+  const wrap = $('#toast-wrap');
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  // trigger enter animation
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    el.addEventListener('transitionend', () => el.remove(), { once: true });
+  }, ms);
+}
+
+// ───── Custom dialog (prompt + confirm) ─────
+const dialogEl = $('#dialog');
+const dialogTitle = $('#dialog-title');
+const dialogMsg = $('#dialog-message');
+const dialogInput = $('#dialog-input');
+const dialogOk = $('#dialog-ok');
+const dialogCancel = $('#dialog-cancel');
+let dialogResolver = null;
+
+function closeDialog(value) {
+  dialogEl.hidden = true;
+  if (dialogResolver) {
+    const r = dialogResolver;
+    dialogResolver = null;
+    r(value);
+  }
+}
+dialogOk.addEventListener('click', () => {
+  closeDialog(dialogInput.hidden ? true : dialogInput.value);
+});
+dialogCancel.addEventListener('click', () => closeDialog(null));
+dialogEl.addEventListener('click', e => {
+  if (e.target === dialogEl) closeDialog(null);
+});
+dialogInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); dialogOk.click(); }
+});
+
+function customConfirm(message, { title = '確認', okText = '確定', danger = false } = {}) {
+  dialogTitle.textContent = title;
+  dialogMsg.textContent = message;
+  dialogInput.hidden = true;
+  dialogOk.textContent = okText;
+  dialogOk.classList.toggle('danger', !!danger);
+  dialogOk.classList.toggle('primary', !danger);
+  dialogEl.hidden = false;
+  setTimeout(() => dialogOk.focus(), 50);
+  return new Promise(res => { dialogResolver = res; });
+}
+
+function customPrompt(message, { title = '輸入', defaultValue = '', placeholder = '', okText = '確定' } = {}) {
+  dialogTitle.textContent = title;
+  dialogMsg.textContent = message;
+  dialogInput.hidden = false;
+  dialogInput.value = defaultValue;
+  dialogInput.placeholder = placeholder;
+  dialogOk.textContent = okText;
+  dialogOk.classList.add('primary');
+  dialogOk.classList.remove('danger');
+  dialogEl.hidden = false;
+  setTimeout(() => { dialogInput.focus(); dialogInput.select(); }, 50);
+  return new Promise(res => { dialogResolver = res; });
+}
+
+function viewTitle(view) {
+  if (view === 'all') return '所有筆記';
+  if (view === 'starred') return '加星筆記';
+  if (view === 'unfiled') return '未分類';
+  if (view === 'trash') return '廢紙簍';
+  if (view.startsWith('notebook:')) {
+    const id = view.slice(9);
+    const nb = notebooksCache.find(n => n.id === id);
+    return nb ? '📁 ' + nb.name : '筆記本';
+  }
+  if (view.startsWith('tag:')) return '🏷 ' + view.slice(4);
+  return '所有筆記';
+}
+
+function setActiveNav() {
+  $$('.nav-item').forEach(li => li.classList.toggle('active', li.dataset.view === currentView));
+}
+
+// ───── Sidebar render ─────
+
+async function loadNotebooks() {
+  const r = await fetch('/api/notebooks');
+  notebooksCache = (await r.json()) || [];
+  const ul = $('#nav-notebooks');
+  ul.innerHTML = notebooksCache.map(nb => {
+    const isOwner = (nb.permission === 'owner') || !nb.permission;
+    const icon = isOwner ? '📁' : (nb.permission === 'write' ? '📂' : '📖');
+    const tooltip = isOwner
+      ? `${nb.name} (${nb.note_count || 0} 篇)`
+      : `${nb.name} — 由 @${nb.owner_username} 分享 (${nb.permission === 'write' ? '可編輯' : '唯讀'})`;
+    const ownerTag = isOwner ? '' :
+      `<span class="shared-from">@${escapeHtml(nb.owner_username)}</span>`;
+    const cls = 'nav-item nav-sub' + (isOwner ? '' : ' shared shared-' + nb.permission);
+    const actions = isOwner
+      ? `<button class="icon-btn share-nb" data-id="${nb.id}" data-name="${escapeHtml(nb.name)}" title="管理共享">⚙</button>
+         <button class="icon-btn delete-nb" data-id="${nb.id}" title="刪除「${escapeHtml(nb.name)}」筆記本">×</button>`
+      : '';
+    return `<li class="${cls}" data-view="notebook:${nb.id}" title="${escapeHtml(tooltip)}">
+        <span class="ico">${icon}</span>${escapeHtml(nb.name)}${ownerTag}
+        <span class="count">${nb.note_count || ''}</span>
+        ${actions}
+      </li>`;
+  }).join('');
+  $$('#nav-notebooks .nav-item').forEach(li => {
+    li.addEventListener('click', e => {
+      if (e.target.classList.contains('delete-nb')) return;
+      selectView(li.dataset.view);
+    });
+  });
+  $$('.share-nb').forEach(btn => {
+    btn.addEventListener('click', async e => {
+      e.stopPropagation();
+      await openShareDialog(btn.dataset.id, btn.dataset.name);
+    });
+  });
+  $$('.delete-nb').forEach(btn => {
+    btn.addEventListener('click', async e => {
+      e.stopPropagation();
+      const ok = await customConfirm('裡面的筆記會變成「未分類」(不會被刪除)。確定要刪除這個筆記本嗎?', {
+        title: '刪除筆記本', okText: '刪除', danger: true,
+      });
+      if (!ok) return;
+      const r = await fetch('/api/notebooks/' + btn.dataset.id, {method: 'DELETE'});
+      if (r.ok) {
+        if (currentView === 'notebook:' + btn.dataset.id) currentView = 'all';
+        await loadNotebooks();
+        await loadList();
+        await loadCounts();
+        if (NOTE_ID) await refreshEditorMeta();
+        toast('筆記本已刪除', 'success');
+      } else {
+        toast('刪除失敗', 'error');
+      }
+    });
+  });
+}
+
+// ───── Share dialog ─────
+const shareModal = $('#share-modal');
+let currentShareNbID = null;
+
+async function openShareDialog(nbID, nbName) {
+  currentShareNbID = nbID;
+  $('#share-nb-name').textContent = nbName;
+  $('#share-username').value = '';
+  $('#share-perm').value = 'read';
+  await refreshShareList();
+  shareModal.hidden = false;
+  setTimeout(() => $('#share-username').focus(), 50);
+}
+async function refreshShareList() {
+  const r = await fetch(`/api/notebooks/${currentShareNbID}/shares`);
+  if (!r.ok) { $('#share-list').innerHTML = '<li class="muted">無權查看</li>'; return; }
+  const shares = (await r.json()) || [];
+  const ul = $('#share-list');
+  if (shares.length === 0) {
+    ul.innerHTML = '<li class="muted share-empty">尚未分享給任何人</li>';
+    return;
+  }
+  ul.innerHTML = shares.map(s => `
+    <li class="share-row">
+      <span class="share-user">@${escapeHtml(s.username)}</span>
+      <span class="badge ${s.permission === 'write' ? 'admin' : 'user'}">${s.permission === 'write' ? '✎ 可編輯' : '📖 唯讀'}</span>
+      <button class="small danger remove-share" data-uid="${s.user_id}">移除</button>
+    </li>
+  `).join('');
+  $$('.remove-share').forEach(b => b.addEventListener('click', async () => {
+    const r = await fetch(`/api/notebooks/${currentShareNbID}/shares/${b.dataset.uid}`, {method: 'DELETE'});
+    if (r.ok) { toast('已移除分享', 'success'); await refreshShareList(); await loadNotebooks(); }
+    else toast('移除失敗', 'error');
+  }));
+}
+$('#share-close').addEventListener('click', () => shareModal.hidden = true);
+shareModal.addEventListener('click', e => { if (e.target === shareModal) shareModal.hidden = true; });
+$('#share-add-btn').addEventListener('click', async () => {
+  const username = $('#share-username').value.trim();
+  if (!username) { toast('請輸入帳號', 'info'); return; }
+  const perm = $('#share-perm').value;
+  const r = await fetch(`/api/notebooks/${currentShareNbID}/shares`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json; charset=utf-8'},
+    body: JSON.stringify({username, permission: perm})
+  });
+  if (r.ok) {
+    toast('已加入分享:@' + username, 'success');
+    $('#share-username').value = '';
+    await refreshShareList();
+    await loadNotebooks();
+  } else {
+    const e = await r.json();
+    toast(e.error || '加入失敗', 'error');
+  }
+});
+
+async function loadCounts() {
+  try {
+    const r = await fetch('/api/counts');
+    if (!r.ok) return;
+    const c = await r.json();
+    $$('span.count[data-count]').forEach(el => {
+      const v = c[el.dataset.count];
+      el.textContent = (v && v > 0) ? v : '';
+    });
+  } catch (e) { /* ignore */ }
+}
+
+async function loadTags() {
+  const r = await fetch('/api/tags');
+  const tags = (await r.json()) || [];
+  const ul = $('#nav-tags');
+  if (tags.length === 0) {
+    ul.innerHTML = '<li class="muted nav-empty">（尚無標籤）</li>';
+    return;
+  }
+  ul.innerHTML = tags.map(t => `
+    <li class="nav-item nav-sub" data-view="tag:${escapeHtml(t.name)}" title="顯示所有標記為「${escapeHtml(t.name)}」的筆記 (${t.count} 篇)">
+      <span class="ico">🏷</span>${escapeHtml(t.name)}
+      <span class="count">${t.count}</span>
+    </li>
+  `).join('');
+  $$('#nav-tags .nav-item').forEach(li =>
+    li.addEventListener('click', () => selectView(li.dataset.view)));
+}
+
+// ───── List pane ─────
+
+function selectView(v) {
+  currentView = v;
+  localStorage.setItem(VIEW_KEY, v);
+  $('#search-box').value = '';
+  setActiveNav();
+  $('#list-title').textContent = viewTitle(v);
+  loadList();
+}
+
+function emptyMessage(view) {
+  if (view === 'starred')  return { icon: '⭐', main: '尚未有加星筆記', hint: '在筆記頂部點 ☆ 把它標起來' };
+  if (view === 'unfiled')  return { icon: '📥', main: '所有筆記都已歸入筆記本', hint: '把筆記放到筆記本就會從這裡消失' };
+  if (view === 'trash')    return { icon: '🗑️', main: '廢紙簍是空的', hint: '刪除的筆記會先放在這裡,可隨時復原' };
+  if (view.startsWith('notebook:')) return { icon: '📁', main: '這個筆記本還沒有筆記', hint: '點上方「＋ 新筆記」開始' };
+  if (view.startsWith('tag:'))      return { icon: '🏷', main: '這個標籤還沒有筆記', hint: '在筆記的標籤列輸入相同名稱即可' };
+  return { icon: '📝', main: '還沒有任何筆記', hint: '點上方「＋ 新筆記 ▾」從範本開始' };
+}
+
+async function loadList() {
+  const r = await fetch('/api/notes?view=' + encodeURIComponent(currentView));
+  const notes = (await r.json()) || [];
+  const ul = $('#note-list');
+  if (notes.length === 0) {
+    const m = emptyMessage(currentView);
+    ul.innerHTML = `<li class="empty">
+      <div class="empty-ico">${m.icon}</div>
+      <div class="empty-main">${escapeHtml(m.main)}</div>
+      <div class="empty-hint muted">${escapeHtml(m.hint)}</div>
+    </li>`;
+    return;
+  }
+  ul.innerHTML = notes.map(n => {
+    const star = n.is_starred ? '⭐' : '';
+    const trashed = n.is_trashed ? ' (已刪除)' : '';
+    const titleText = (n.title || '（無標題）') + (n.is_trashed ? ' — 已在廢紙簍' : '');
+    return `
+      <li data-id="${n.id}" class="${n.id === NOTE_ID ? 'active' : ''}" title="${escapeHtml(titleText)}">
+        <a href="/notes/${n.id}">
+          <div class="note-title">${star}${escapeHtml(n.title || '（無標題）')}${trashed}</div>
+          <div class="note-meta">${formatTime(n.updated_at)}</div>
+        </a>
+      </li>`;
+  }).join('');
+}
+
+function formatTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleString('zh-TW', {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+
+// ───── Search ─────
+
+let searchTimer;
+$('#search-box').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = $('#search-box').value.trim();
+  searchTimer = setTimeout(async () => {
+    if (!q) { loadList(); $('#list-title').textContent = viewTitle(currentView); return; }
+    $('#list-title').textContent = '🔍 搜尋:' + q;
+    const r = await fetch('/api/search?q=' + encodeURIComponent(q));
+    const hits = (await r.json()) || [];
+    const ul = $('#note-list');
+    if (hits.length === 0) { ul.innerHTML = '<li class="empty muted">沒有結果</li>'; return; }
+    ul.innerHTML = hits.map(h => {
+      const t = h.note.title || '（無標題）';
+      return `
+      <li data-id="${h.note.id}" class="${h.note.id === NOTE_ID ? 'active' : ''}" title="${escapeHtml(t)}">
+        <a href="/notes/${h.note.id}">
+          <div class="note-title">${escapeHtml(t)}</div>
+          <div class="note-snippet">${h.snippet}</div>
+        </a>
+      </li>`;
+    }).join('');
+  }, 200);
+});
+
+// ───── New note / new notebook ─────
+
+const TEMPLATES = {{.Data.TemplatesJSON}};
+const TEMPLATE_BY_KEY = Object.fromEntries(TEMPLATES.map(t => [t.key, t]));
+
+const btnNew = $('#btn-new');
+const tplMenu = $('#template-menu');
+
+btnNew.addEventListener('click', e => {
+  e.stopPropagation();
+  tplMenu.hidden = !tplMenu.hidden;
+});
+document.addEventListener('click', () => { tplMenu.hidden = true; });
+
+async function createFromTemplate(key) {
+  tplMenu.hidden = true;
+  const tpl = TEMPLATE_BY_KEY[key] || TEMPLATE_BY_KEY['blank'];
+  let nbID = null;
+  if (currentView.startsWith('notebook:')) nbID = currentView.slice(9);
+  const r = await fetch('/api/notes', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json; charset=utf-8'},
+    body: JSON.stringify({title: tpl.title, content: tpl.content, notebook_id: nbID})
+  });
+  const data = await r.json();
+  if (data.id) location.href = '/notes/' + data.id;
+}
+
+$$('#template-menu li').forEach(li => {
+  li.addEventListener('click', e => {
+    e.stopPropagation();
+    createFromTemplate(li.dataset.tpl);
+  });
+});
+
+$('#btn-new-notebook').addEventListener('click', async () => {
+  const name = await customPrompt('幫新筆記本取個名字:', {
+    title: '新增筆記本', placeholder: '例如:離散數學',
+  });
+  if (!name) return;
+  const r = await fetch('/api/notebooks', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json; charset=utf-8'},
+    body: JSON.stringify({name})
+  });
+  if (r.ok) {
+    await loadNotebooks();
+    toast('已建立筆記本「' + name + '」', 'success');
+  } else {
+    const e = await r.json();
+    toast('建立失敗:' + (e.error || '未知錯誤'), 'error');
+  }
+});
+
+// ───── Special view items ─────
+
+$$('.nav-item[data-view]').forEach(li => {
+  if (li.closest('#nav-notebooks') || li.closest('#nav-tags')) return;
+  li.addEventListener('click', () => selectView(li.dataset.view));
+});
+
+// ───── Editor (only when NOTE_ID present) ─────
+
+let vditor = null;
+if (NOTE_ID) {
+  const titleInput = $('#note-title');
+  const tagsInput = $('#note-tags');
+  const nbSelect = $('#note-notebook');
+  const visSelect = $('#note-visibility');
+  const shareArea = $('#share-area');
+  const shareLink = $('#share-link');
+  const btnCopyShare = $('#btn-copy-share');
+  const status = $('#save-status');
+  const btnStar = $('#btn-star');
+  const btnTrash = $('#btn-trash');
+  const btnRestore = $('#btn-restore');
+  const btnPurge = $('#btn-purge');
+
+  function applySharedMode(note) {
+    const banner = $('#shared-banner');
+    const perm = note.permission || 'owner';
+    const readOnly = perm === 'read';
+    const isShared = perm !== 'owner';
+
+    if (isShared) {
+      const label = perm === 'write' ? '✎ 可編輯共享' : '📖 唯讀共享';
+      banner.innerHTML = `<span class="badge ${perm === 'write' ? 'admin' : 'user'}">${label}</span>
+        來自 <strong>@${escapeHtml(note.owner_username || '')}</strong>
+        ${readOnly ? '· 只能瀏覽,不能編輯' : '· 可編輯標題與內容(可見度、筆記本與標籤僅擁有者可改)'}`;
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+
+    // Disable / hide owner-only controls when not owner
+    visSelect.disabled = isShared;
+    nbSelect.disabled = isShared;
+    tagsInput.disabled = isShared;
+    btnStar.disabled = isShared;
+    btnStar.style.opacity = isShared ? '0.4' : '';
+    btnTrash.hidden = isShared;
+    titleInput.readOnly = readOnly;
+
+    if (vditor) {
+      if (readOnly) vditor.disabled();
+      else vditor.enable();
+    }
+  }
+
+  function updateShareUI() {
+    const vis = currentNote ? currentNote.visibility : 'private';
+    if (vis === 'private') {
+      shareArea.hidden = true;
+    } else {
+      const url = location.origin + '/n/' + NOTE_ID;
+      shareLink.href = url;
+      shareLink.textContent = (vis === 'public' ? '🌐 ' : '🔗 ') + url;
+      shareArea.hidden = false;
+    }
+  }
+
+  visSelect.addEventListener('change', async () => {
+    const r = await fetch('/api/notes/' + NOTE_ID, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json; charset=utf-8'},
+      body: JSON.stringify({visibility: visSelect.value})
+    });
+    if (r.ok) {
+      currentNote.visibility = visSelect.value;
+      updateShareUI();
+    } else {
+      await showError('可見度更新失敗', r);
+    }
+  });
+
+  // ───── Preview mode (read-only render) ─────
+  const btnPreview = $('#btn-preview');
+  const previewEl = $('#preview');
+  const vditorEl = $('#vditor');
+  const zoomCtrl = $('#zoom-control');
+  const zoomLevel = $('#zoom-level');
+  let previewMode = false;
+  let previewZoom = 1.0;
+
+  function setPreviewZoom(z) {
+    previewZoom = Math.max(0.5, Math.min(3.0, z));
+    previewEl.style.fontSize = (previewZoom * 16).toFixed(1) + 'px';
+    zoomLevel.textContent = Math.round(previewZoom * 100) + '%';
+  }
+  $('#zoom-in').addEventListener('click', () => setPreviewZoom(previewZoom + 0.1));
+  $('#zoom-out').addEventListener('click', () => setPreviewZoom(previewZoom - 0.1));
+  $('#zoom-reset').addEventListener('click', () => setPreviewZoom(1.0));
+
+  // Plain mouse wheel = zoom while in preview mode.
+  // Use Shift+wheel for horizontal scroll, arrow keys / PgUp / PgDn / Space for vertical scroll.
+  previewEl.addEventListener('wheel', e => {
+    if (!previewMode) return;
+    if (e.shiftKey) return;
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? -0.05 : 0.05;
+    setPreviewZoom(previewZoom + factor);
+  }, { passive: false });
+
+  function enterPreview() {
+    if (!vditor) return;
+    const md = vditor.getValue();
+    previewEl.innerHTML = '<p class="muted">渲染中…</p>';
+    Vditor.preview(previewEl, md, {
+      mode: 'light',
+      math: { engine: 'KaTeX' },
+      markdown: { mark: true, footnotes: true, autoSpace: true },
+    });
+    previewEl.hidden = false;
+    document.body.classList.add('preview-mode');
+    btnPreview.textContent = '✎ 編輯';
+    btnPreview.classList.add('on');
+    zoomCtrl.hidden = false;
+    setPreviewZoom(1.0);
+    previewMode = true;
+  }
+  function exitPreview() {
+    previewEl.hidden = true;
+    document.body.classList.remove('preview-mode');
+    btnPreview.textContent = '👁 瀏覽';
+    btnPreview.classList.remove('on');
+    zoomCtrl.hidden = true;
+    previewEl.style.fontSize = '';
+    previewMode = false;
+  }
+  btnPreview.addEventListener('click', () => {
+    if (previewMode) exitPreview(); else enterPreview();
+  });
+
+  // ───── Help modal ─────
+  const helpModal = $('#help-modal');
+  $('#btn-help').addEventListener('click', () => { helpModal.hidden = false; });
+  $('#btn-close-help').addEventListener('click', () => { helpModal.hidden = true; });
+  helpModal.addEventListener('click', e => {
+    if (e.target === helpModal) helpModal.hidden = true;
+  });
+
+  // Esc: close help, exit preview
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (!helpModal.hidden) { helpModal.hidden = true; return; }
+      if (previewMode) exitPreview();
+    }
+  });
+
+  btnCopyShare.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink.href);
+      btnCopyShare.textContent = '已複製 ✓';
+      toast('連結已複製到剪貼簿', 'success');
+      setTimeout(() => btnCopyShare.textContent = '複製連結', 1500);
+    } catch (e) {
+      shareLink.focus();
+      toast('請手動選取並複製連結', 'info');
+    }
+  });
+
+  let saveTimer = null;
+  let lastSaved = { title: '', content: '' };
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    status.textContent = '編輯中…';
+    saveTimer = setTimeout(saveTitleContent, 800);
+  }
+
+  async function showError(label, r) {
+    let msg = label + ' [' + r.status + ']';
+    try {
+      const j = await r.json();
+      if (j.error) msg += ' ' + j.error;
+    } catch (e) {
+      try { msg += ' ' + (await r.text()).slice(0, 80); } catch (_) {}
+    }
+    status.textContent = msg;
+    status.style.color = '#c53030';
+    console.error(label, r.status, r);
+  }
+  function clearError() { status.style.color = ''; }
+
+  async function saveTitleContent() {
+    const title = titleInput.value || '未命名筆記';
+    const content = vditor.getValue();
+    if (title === lastSaved.title && content === lastSaved.content) {
+      status.textContent = '已儲存';
+      return;
+    }
+    status.textContent = '儲存中…';
+    let r;
+    try {
+      r = await fetch('/api/notes/' + NOTE_ID, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json; charset=utf-8'},
+        body: JSON.stringify({title, content})
+      });
+    } catch (e) {
+      status.textContent = '網路錯誤:' + e.message;
+      status.style.color = '#c53030';
+      return;
+    }
+    if (r.ok) {
+      clearError();
+      lastSaved = {title, content};
+      status.textContent = '已儲存 ' + new Date().toLocaleTimeString();
+      const li = document.querySelector(`#note-list li[data-id="${NOTE_ID}"] .note-title`);
+      if (li) li.textContent = (currentNote.is_starred ? '⭐' : '') + title;
+    } else {
+      await showError('儲存失敗', r);
+    }
+  }
+
+  async function refreshEditorMeta() {
+    // Re-render the notebook select to reflect updated list
+    const opts = ['<option value="">（未分類）</option>'].concat(
+      notebooksCache.map(nb => `<option value="${nb.id}">${escapeHtml(nb.name)}</option>`));
+    nbSelect.innerHTML = opts.join('');
+    if (currentNote && currentNote.notebook_id) nbSelect.value = currentNote.notebook_id;
+  }
+
+  nbSelect.addEventListener('change', async () => {
+    const r = await fetch('/api/notes/' + NOTE_ID, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json; charset=utf-8'},
+      body: JSON.stringify({notebook_id: nbSelect.value})
+    });
+    if (r.ok) {
+      currentNote.notebook_id = nbSelect.value || null;
+      await loadNotebooks();
+      await loadList();
+    }
+  });
+
+  function parseTagsInput(s) {
+    return s.split(/[\s,，]+/).map(t => t.trim().replace(/^#/, '')).filter(Boolean);
+  }
+  async function saveTags() {
+    const tags = parseTagsInput(tagsInput.value);
+    const r = await fetch('/api/notes/' + NOTE_ID, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json; charset=utf-8'},
+      body: JSON.stringify({tags})
+    });
+    if (r.ok) { await loadTags(); currentNote.tags = tags; }
+    else { await showError('標籤儲存失敗', r); }
+  }
+  tagsInput.addEventListener('blur', saveTags);
+  tagsInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); tagsInput.blur(); }
+  });
+
+  btnStar.addEventListener('click', async () => {
+    if (!currentNote) { toast('筆記尚未載入完成,請稍候', 'info'); return; }
+    const next = !currentNote.is_starred;
+    const r = await fetch('/api/notes/' + NOTE_ID + '/star', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json; charset=utf-8'},
+      body: JSON.stringify({starred: next})
+    });
+    if (r.ok) {
+      currentNote.is_starred = next;
+      btnStar.textContent = next ? '★' : '☆';
+      btnStar.classList.toggle('on', next);
+      loadList();
+      loadCounts();
+      toast(next ? '已加星' : '已取消加星', 'success', 1200);
+    } else {
+      await showError('加星失敗', r);
+    }
+  });
+
+  btnTrash.addEventListener('click', async () => {
+    const ok = await customConfirm('這篇筆記會移到廢紙簍,可在那邊復原。', {
+      title: '移到廢紙簍', okText: '移動', danger: true,
+    });
+    if (!ok) return;
+    const r = await fetch('/api/notes/' + NOTE_ID + '/trash', {method:'POST'});
+    if (r.ok) location.href = '/notes';
+  });
+  btnRestore.addEventListener('click', async () => {
+    const r = await fetch('/api/notes/' + NOTE_ID + '/restore', {method:'POST'});
+    if (r.ok) { toast('已從廢紙簍復原', 'success'); location.reload(); }
+  });
+  btnPurge.addEventListener('click', async () => {
+    const ok = await customConfirm('此操作無法復原,確定要永久刪除這篇筆記嗎?', {
+      title: '永久刪除', okText: '永久刪除', danger: true,
+    });
+    if (!ok) return;
+    const r = await fetch('/api/notes/' + NOTE_ID, {method:'DELETE'});
+    if (r.ok) location.href = '/notes';
+  });
+
+  titleInput.addEventListener('input', scheduleSave);
+
+  vditor = new Vditor('vditor', {
+    height: '100%',
+    mode: 'sv',
+    placeholder: '開始書寫... 支援 LaTeX ($...$) 與 mermaid (```mermaid)',
+    cache: { enable: false },
+    toolbarConfig: { pin: true },
+    preview: {
+      math: { engine: 'KaTeX' },
+      markdown: { mark: true, footnotes: true, autoSpace: true },
+    },
+    upload: {
+      url: '/api/upload',
+      max: 10 * 1024 * 1024,
+      multiple: true,
+      fieldName: 'file[]',
+      filename(name) { return name.replace(/[^\w一-龥\.\-]/g, '_'); },
+    },
+    after: async () => {
+      const r = await fetch('/api/notes/' + NOTE_ID);
+      if (!r.ok) { status.textContent = '載入失敗'; return; }
+      currentNote = await r.json();
+      titleInput.value = currentNote.title || '';
+      vditor.setValue(currentNote.content || '');
+      tagsInput.value = (currentNote.tags || []).join(' ');
+      btnStar.textContent = currentNote.is_starred ? '★' : '☆';
+      btnStar.classList.toggle('on', currentNote.is_starred);
+      visSelect.value = currentNote.visibility || 'private';
+      updateShareUI();
+      lastSaved = { title: titleInput.value, content: currentNote.content || '' };
+      status.textContent = '已載入';
+
+      // Shared-note adjustments
+      applySharedMode(currentNote);
+
+      // Auto-focus title for fresh "未命名筆記" so user can rename immediately
+      if ((currentNote.title || '').trim() === '未命名筆記' && !currentNote.is_trashed) {
+        titleInput.focus();
+        titleInput.select();
+      }
+
+      if (currentNote.is_trashed) {
+        btnTrash.hidden = true;
+        btnRestore.hidden = false;
+        btnPurge.hidden = false;
+        nbSelect.disabled = true;
+        titleInput.disabled = true;
+        tagsInput.disabled = true;
+        vditor.disabled();
+      }
+      await refreshEditorMeta();
+    },
+    input: scheduleSave,
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (status.textContent === '編輯中…') saveTitleContent();
+  });
+}
+
+// ───── Boot ─────
+
+// ───── Keyboard shortcuts ─────
+document.addEventListener('keydown', e => {
+  const inEditable = e.target.matches('input, textarea, [contenteditable="true"]') ||
+                     e.target.closest('.vditor-content, .vditor-sv, .vditor-ir, .vditor-wysiwyg');
+  // Ctrl/Cmd + S: save (or ignore if no editor)
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+    e.preventDefault();
+    if (NOTE_ID && typeof saveTitleContent === 'function') {
+      saveTitleContent();
+      toast('儲存中…', 'info', 800);
+    }
+  }
+  // Ctrl/Cmd + K: focus search (don't override Vditor's link insert when in editor)
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !inEditable) {
+    e.preventDefault();
+    $('#search-box').focus();
+  }
+  // "/" focuses search when not in input
+  if (e.key === '/' && !inEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    $('#search-box').focus();
+  }
+  // Esc closes dialog if open
+  if (e.key === 'Escape' && !dialogEl.hidden) {
+    closeDialog(null);
+  }
+});
+
+(async function init() {
+  await Promise.all([loadNotebooks(), loadTags(), loadCounts()]);
+  setActiveNav();
+  $('#list-title').textContent = viewTitle(currentView);
+  await loadList();
+})();
+</script>
+{{end}}

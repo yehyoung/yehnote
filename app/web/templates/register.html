@@ -1,0 +1,23 @@
+{{define "title"}}註冊 · {{.Site}}{{end}}
+
+{{define "content"}}
+<div class="auth-card">
+  <h1>註冊</h1>
+  <p class="muted">註冊後需等候管理員核准才能登入。</p>
+  <form method="post" action="/register">
+    <label>帳號
+      <input name="username" required autofocus
+             value="{{with .Data}}{{index . "username"}}{{end}}"
+             pattern="[A-Za-z0-9_-]{3,30}"
+             title="3-30 個英數、底線或連字號">
+    </label>
+    <label>Email
+      <input name="email" type="email" required
+             value="{{with .Data}}{{index . "email"}}{{end}}">
+    </label>
+    <label>密碼 <input name="password" type="password" required minlength="8"></label>
+    <button type="submit" class="primary">註冊</button>
+  </form>
+  <p class="muted">已有帳號?<a href="/login">登入</a></p>
+</div>
+{{end}}

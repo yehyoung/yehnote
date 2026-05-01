@@ -1,0 +1,65 @@
+{{define "title"}}@{{.Data.Author.Username}} · {{.Site}}{{end}}
+
+{{define "head"}}
+<link rel="alternate" type="application/rss+xml" title="@{{.Data.Author.Username}} 的筆記" href="{{.Data.RSSURL}}">
+{{end}}
+
+{{define "content"}}
+<div class="profile">
+  <header class="profile-head">
+    <div class="profile-avatar">{{slice .Data.Author.Username 0 1}}</div>
+    <div class="profile-info">
+      <h1>@{{.Data.Author.Username}}</h1>
+      <p class="profile-meta">
+        加入於 {{formatTime .Data.Author.CreatedAt}} · {{len .Data.Notes}} 篇公開筆記
+      </p>
+    </div>
+    <a class="rss-link" href="{{.Data.RSSURL}}" title="訂閱 RSS">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+        <path d="M6.18 15.64a2.18 2.18 0 1 1 0 4.36 2.18 2.18 0 0 1 0-4.36zM4 4.44A19.56 19.56 0 0 1 19.56 20H17a14.56 14.56 0 0 0-13-13V4.44zM4 11.39a12.6 12.6 0 0 1 8.61 8.61H10a9.6 9.6 0 0 0-6-6v-2.61z"/>
+      </svg>
+      RSS
+    </a>
+  </header>
+
+  {{if .Data.IsOwner}}
+    <div class="profile-hint">
+      💡 將筆記的可見度設為 <strong>🌐 公開</strong>,就會出現在這個部落格頁面。<strong>🔗 連結分享</strong> 不會列在這裡。
+    </div>
+  {{end}}
+
+  {{if .Data.Notes}}
+    <ul class="post-list">
+      {{range .Data.Notes}}
+        <li class="post-item">
+          <a class="post-link" href="/n/{{.ID}}">
+            <h2 class="post-title">{{if .Title}}{{.Title}}{{else}}（無標題）{{end}}</h2>
+            <div class="post-meta">{{formatTime .UpdatedAt}}</div>
+            {{if .Preview}}<p class="post-preview">{{.Preview}}</p>{{end}}
+            <div class="post-foot">
+              {{if .Tags}}
+                <div class="post-tags">
+                  {{range .Tags}}<span class="post-tag">#{{.}}</span>{{end}}
+                </div>
+              {{end}}
+              <span class="post-more">閱讀全文 →</span>
+            </div>
+          </a>
+        </li>
+      {{end}}
+    </ul>
+  {{else if .Data.IsOwner}}
+    <div class="profile-empty">
+      <p>還沒有公開筆記。</p>
+      <p class="muted">
+        在筆記編輯頁的可見度選單(標題列)選擇 <strong>🌐 公開</strong>,儲存後重新整理這裡就會看到。
+      </p>
+      <a href="/notes" class="primary-link">前往筆記 →</a>
+    </div>
+  {{else}}
+    <div class="profile-empty">
+      <p class="muted">這位使用者尚未發布公開筆記。</p>
+    </div>
+  {{end}}
+</div>
+{{end}}

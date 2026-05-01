@@ -1,0 +1,136 @@
+{{define "base"}}<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Data.Note.Title}} · 投影片</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="https://unpkg.com/reveal.js@5.2.1/dist/reset.css">
+<link rel="stylesheet" href="https://unpkg.com/reveal.js@5.2.1/dist/reveal.css">
+<link rel="stylesheet" id="theme" href="https://unpkg.com/reveal.js@5.2.1/dist/theme/white.css">
+<link rel="stylesheet" href="https://unpkg.com/katex@0.16.9/dist/katex.min.css">
+<style>
+  .reveal h1 { font-size: 2.0em; font-weight: 700; }
+  .reveal h2 { font-size: 1.5em; font-weight: 600; }
+  .reveal h3 { font-size: 1.2em; font-weight: 600; }
+  .reveal pre {
+    box-shadow: none;
+    font-size: 0.45em;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #f8fafc;
+    width: 100%;
+  }
+  .reveal pre code {
+    max-height: none;
+    padding: 14px 18px;
+  }
+  .reveal :not(pre) > code {
+    background: #eef2f6;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.85em;
+    color: #334155;
+  }
+  .reveal blockquote {
+    background: #eff6ff;
+    border-left: 4px solid #2563eb;
+    box-shadow: none;
+    padding: 8px 18px;
+    width: 100%;
+    font-style: normal;
+  }
+  .reveal table { border-collapse: collapse; margin: 0 auto; font-size: 0.7em; }
+  .reveal th, .reveal td { border: 1px solid #cbd5e1; padding: 6px 14px; }
+  .reveal th { background: #f1f5f9; }
+  .reveal .mermaid { display: flex; justify-content: center; }
+  .reveal .mermaid svg { max-width: 100%; max-height: 65vh; }
+  .reveal img { max-width: 100%; max-height: 60vh; border-radius: 6px; }
+  .reveal section { text-align: left; }
+  .reveal section h1, .reveal section h2 { text-align: left; }
+  .play-footer {
+    position: fixed;
+    bottom: 8px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #94a3b8;
+    z-index: 100;
+    pointer-events: none;
+  }
+  .play-footer a { color: #94a3b8; pointer-events: auto; text-decoration: none; }
+  .play-footer a:hover { color: #2563eb; }
+</style>
+</head>
+<body>
+<div class="reveal">
+  <div class="slides">
+    {{range .Data.Slides}}
+      {{if eq (len .) 1}}
+        <section>{{index . 0}}</section>
+      {{else}}
+        <section>
+          {{range .}}<section>{{.}}</section>{{end}}
+        </section>
+      {{end}}
+    {{end}}
+  </div>
+</div>
+
+<div class="play-footer">
+  <a href="/n/{{.Data.Note.ID}}" target="_blank">📄 閱讀模式</a>
+  <span>{{.Data.Note.Title}} · @{{.Data.Author.Username}}</span>
+</div>
+
+<script src="https://unpkg.com/reveal.js@5.2.1/dist/reveal.js"></script>
+<script defer src="https://unpkg.com/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://unpkg.com/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script type="module">
+  import mermaid from 'https://unpkg.com/mermaid@10/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: false, theme: 'default' });
+  const codeBlocks = document.querySelectorAll('pre > code.language-mermaid');
+  for (let i = 0; i < codeBlocks.length; i++) {
+    const codeEl = codeBlocks[i];
+    const code = codeEl.textContent;
+    const id = 'mermaid-slide-' + i;
+    try {
+      const { svg } = await mermaid.render(id, code);
+      const wrap = document.createElement('div');
+      wrap.className = 'mermaid';
+      wrap.innerHTML = svg;
+      codeEl.parentElement.replaceWith(wrap);
+    } catch (e) { console.error('mermaid', e); }
+  }
+</script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: 'c/t',
+    controls: true,
+    progress: true,
+    transition: 'slide',
+    width: 1100,
+    height: 700,
+    margin: 0.06,
+  });
+  const renderMath = () => {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true },
+        ],
+        throwOnError: false,
+      });
+    } else {
+      setTimeout(renderMath, 100);
+    }
+  };
+  Reveal.on('ready', renderMath);
+</script>
+</body>
+</html>{{end}}

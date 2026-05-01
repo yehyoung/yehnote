@@ -1,0 +1,46 @@
+{{define "base"}}<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{block "title" .}}{{.Site}}{{end}}</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/app.css">
+{{block "head" .}}{{end}}
+</head>
+<body class="page-{{.Title}}">
+<header class="topnav">
+  <a href="/" class="brand">
+    <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+      <rect width="100" height="100" rx="22" fill="currentColor"/>
+      <path d="M30 28 L50 56 L70 28 M50 56 L50 76" stroke="white" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <span>{{.Site}}</span>
+  </a>
+  {{block "topnav_left" .}}{{end}}
+  <nav>
+    {{if .User}}
+      {{if eq .User.Status "approved"}}
+        <a href="/notes">筆記</a>
+        <a href="/@{{.User.Username}}" title="我的公開筆記">我的部落格</a>
+        {{if eq .User.Role "admin"}}<a href="/admin">管理</a>{{end}}
+      {{end}}
+      <span class="who">@{{.User.Username}}</span>
+      <form method="post" action="/logout" class="inline"><button type="submit" class="link">登出</button></form>
+    {{else}}
+      <a href="/login">登入</a>
+      <a href="/register">註冊</a>
+    {{end}}
+  </nav>
+</header>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+
+<main class="main-{{.Title}}">
+{{block "content" .}}{{end}}
+</main>
+
+{{block "scripts" .}}{{end}}
+</body>
+</html>
+{{end}}

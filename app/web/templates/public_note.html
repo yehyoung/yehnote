@@ -1,0 +1,133 @@
+{{define "title"}}{{.Data.Note.Title}} · @{{.Data.Author.Username}}{{end}}
+
+{{define "head"}}
+<link rel="stylesheet" href="https://unpkg.com/katex@0.16.9/dist/katex.min.css">
+<style>
+  main.main-public_note {
+    max-width: 760px;
+    margin: 32px auto;
+    padding: 0 1rem;
+  }
+  .pub-note h1 { font-size: 1.8em; margin-bottom: 4px; }
+  .pub-meta {
+    color: var(--muted);
+    font-size: 0.9em;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pub-meta a { color: var(--primary); }
+  .pub-tags { margin-top: 8px; }
+  .pub-tags .tag {
+    display: inline-block;
+    background: #ebf5ff;
+    color: var(--primary);
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 0.85em;
+    margin-right: 4px;
+  }
+  .markdown-body {
+    font-size: 1.05em;
+    line-height: 1.7;
+  }
+  .markdown-body h1 { font-size: 1.6em; margin-top: 28px; }
+  .markdown-body h2 { font-size: 1.3em; margin-top: 24px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .markdown-body h3 { font-size: 1.1em; margin-top: 20px; }
+  .markdown-body p { margin: 12px 0; }
+  .markdown-body code {
+    background: #f4f4f4;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.92em;
+  }
+  .markdown-body pre {
+    background: #f7fafc;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    overflow-x: auto;
+    border: 1px solid var(--border);
+  }
+  .markdown-body pre code { background: none; padding: 0; }
+  .markdown-body blockquote {
+    border-left: 4px solid #cbd5e0;
+    margin: 12px 0;
+    padding: 4px 16px;
+    color: var(--muted);
+  }
+  .markdown-body table { border-collapse: collapse; margin: 12px 0; }
+  .markdown-body th, .markdown-body td {
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+  }
+  .markdown-body th { background: #f7fafc; }
+  .markdown-body img { max-width: 100%; height: auto; border-radius: var(--radius); }
+  .pub-owner-actions { float: right; font-size: 0.9em; }
+  .pub-owner-actions a {
+    background: var(--primary);
+    color: white !important;
+    padding: 4px 12px;
+    border-radius: var(--radius);
+    text-decoration: none;
+  }
+</style>
+{{end}}
+
+{{define "content"}}
+<article class="pub-note">
+  {{if .Data.IsOwner}}
+    <div class="pub-owner-actions"><a href="/notes/{{.Data.Note.ID}}">✎ 編輯</a></div>
+  {{end}}
+  <h1>{{.Data.Note.Title}}</h1>
+  <div class="pub-meta">
+    <a href="/@{{.Data.Author.Username}}">@{{.Data.Author.Username}}</a>
+    · 更新於 {{formatTime .Data.Note.UpdatedAt}}
+    {{if eq .Data.Note.Visibility "shared"}}
+      · <span class="muted">🔗 連結分享</span>
+    {{else if eq .Data.Note.Visibility "public"}}
+      · <span class="muted">🌐 公開</span>
+    {{end}}
+    {{if .Data.Note.Tags}}
+      <div class="pub-tags">
+        {{range .Data.Note.Tags}}<span class="tag">{{.}}</span>{{end}}
+      </div>
+    {{end}}
+  </div>
+  <div class="markdown-body">{{.Data.HTMLContent}}</div>
+</article>
+{{end}}
+
+{{define "scripts"}}
+<script defer src="https://unpkg.com/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://unpkg.com/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script type="module">
+  import mermaid from 'https://unpkg.com/mermaid@10/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: false, theme: 'default' });
+  document.querySelectorAll('pre > code.language-mermaid').forEach(async (codeEl, i) => {
+    const code = codeEl.textContent;
+    const id = 'mermaid-' + i;
+    try {
+      const { svg } = await mermaid.render(id, code);
+      const wrap = document.createElement('div');
+      wrap.className = 'mermaid';
+      wrap.innerHTML = svg;
+      codeEl.parentElement.replaceWith(wrap);
+    } catch (e) { console.error('mermaid error', e); }
+  });
+</script>
+<script>
+window.addEventListener('load', () => {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.querySelector('.markdown-body'), {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false },
+        { left: '\\[', right: '\\]', display: true },
+      ],
+      throwOnError: false,
+    });
+  }
+});
+</script>
+{{end}}

@@ -1,0 +1,13 @@
+{{define "title"}}登入 · {{.Site}}{{end}}
+
+{{define "content"}}
+<div class="auth-card">
+  <h1>登入</h1>
+  <form method="post" action="/login">
+    <label>帳號 <input name="username" required autofocus></label>
+    <label>密碼 <input name="password" type="password" required></label>
+    <button type="submit" class="primary">登入</button>
+  </form>
+  <p class="muted">還沒有帳號?<a href="/register">註冊</a></p>
+</div>
+{{end}}

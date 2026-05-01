@@ -1,0 +1,10 @@
+{{define "title"}}等候核准 · {{.Site}}{{end}}
+
+{{define "content"}}
+<div class="auth-card">
+  <h1>等候核准中</h1>
+  <p>嗨 <strong>@{{.User.Username}}</strong>,你的帳號已建立,正在等候管理員核准。</p>
+  <p class="muted">獲准後重新登入即可開始使用。</p>
+  <form method="post" action="/logout"><button type="submit">登出</button></form>
+</div>
+{{end}}

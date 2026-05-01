@@ -1,0 +1,29 @@
+# Runtime data — created by yehnote.exe at runtime
+/data/
+/data.bak*/
+/data.user.bak/
+
+# Build output
+*.exe
+
+# SQLite — should never be committed
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Backup zips made by `ctl backup` or 控制台 重設 / 備份
+yehnote-backup-*.zip
+yehnote-before-reset-*.zip
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Tooling
+out.log
+err.log

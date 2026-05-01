@@ -1,0 +1,56 @@
+{{define "title"}}@{{.Data.Target.Username}} 的筆記 · 管理{{end}}
+
+{{define "content"}}
+<div class="admin">
+  <h1>
+    <a href="/admin" class="muted">← 管理</a>
+    / @{{.Data.Target.Username}} 的筆記
+  </h1>
+  <p class="muted">這是管理員模式 — 你可以看到該帳號的所有筆記(包括 🔒 私人與廢紙簍)。點任一篇進入閱讀。</p>
+
+  {{$total := len .Data.Notes}}
+  <div class="admin-stats">
+    <span class="stat">總共 <strong>{{$total}}</strong> 篇</span>
+    {{with index .Data.Stats "private"}}<span class="stat">🔒 私人 <strong>{{.}}</strong></span>{{end}}
+    {{with index .Data.Stats "shared"}}<span class="stat">🔗 連結 <strong>{{.}}</strong></span>{{end}}
+    {{with index .Data.Stats "public"}}<span class="stat">🌐 公開 <strong>{{.}}</strong></span>{{end}}
+    {{with index .Data.Stats "trash"}}<span class="stat danger-stat">🗑️ 廢紙簍 <strong>{{.}}</strong></span>{{end}}
+  </div>
+
+  {{if $total}}
+    <table>
+      <thead>
+        <tr>
+          <th>標題</th>
+          <th>可見度</th>
+          <th>筆記本</th>
+          <th>更新時間</th>
+          <th>動作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Data.Notes}}
+          <tr {{if .IsTrashed}}class="row-trashed"{{end}}>
+            <td>
+              {{if .IsStarred}}⭐{{end}}
+              {{if .Title}}{{.Title}}{{else}}（無標題）{{end}}
+              {{if .IsTrashed}}<span class="badge admin">廢紙簍</span>{{end}}
+            </td>
+            <td>
+              {{if eq .Visibility "private"}}🔒 私人
+              {{else if eq .Visibility "shared"}}🔗 連結
+              {{else if eq .Visibility "public"}}🌐 公開
+              {{else}}{{.Visibility}}{{end}}
+            </td>
+            <td class="muted">{{if .NotebookName}}📁 {{.NotebookName}}{{else}}—{{end}}</td>
+            <td class="muted">{{formatTime .UpdatedAt}}</td>
+            <td><a class="btn-link" href="/n/{{.ID}}" target="_blank" rel="noopener">查看 →</a></td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{else}}
+    <p class="muted">這位使用者還沒有任何筆記。</p>
+  {{end}}
+</div>
+{{end}}
