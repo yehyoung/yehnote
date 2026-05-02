@@ -11,8 +11,10 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -300,11 +302,15 @@ func splitLines(s string) []string {
 
 // ───── File logging ─────
 
+// logRetentionDays — yehnote-YYYY-MM-DD.log 比這個天數舊的會在啟動時刪除。
+const logRetentionDays = 30
+
 func setupFileLogging(dataDir string) func() {
 	logDir := filepath.Join(dataDir, "logs")
 	if err := os.MkdirAll(logDir, 0o755); err != nil {
 		return func() {}
 	}
+	cleanOldLogs(logDir, logRetentionDays)
 	today := time.Now().Format("2006-01-02")
 	f, err := os.OpenFile(
 		filepath.Join(logDir, "yehnote-"+today+".log"),
@@ -317,6 +323,41 @@ func setupFileLogging(dataDir string) func() {
 	log.SetOutput(io.MultiWriter(os.Stderr, f))
 	log.SetFlags(log.LstdFlags)
 	return func() { _ = f.Close() }
+}
+
+var dailyLogRE = regexp.MustCompile(`^yehnote-(\d{4}-\d{2}-\d{2})\.log$`)
+
+// cleanOldLogs deletes per-day log files older than `keepDays` days.
+// Files matching `yehnote-YYYY-MM-DD.log` whose embedded date is more than
+// `keepDays` days ago at startup are removed.
+func cleanOldLogs(logDir string, keepDays int) {
+	cutoff := time.Now().AddDate(0, 0, -keepDays)
+	entries, err := os.ReadDir(logDir)
+	if err != nil {
+		return
+	}
+	removed := 0
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		m := dailyLogRE.FindStringSubmatch(e.Name())
+		if len(m) < 2 {
+			continue
+		}
+		t, err := time.Parse("2006-01-02", m[1])
+		if err != nil {
+			continue
+		}
+		if t.Before(cutoff) {
+			if err := os.Remove(filepath.Join(logDir, e.Name())); err == nil {
+				removed++
+			}
+		}
+	}
+	if removed > 0 {
+		log.Printf("[INFO] log rotation: removed %d log file(s) older than %d days", removed, keepDays)
+	}
 }
 
 // ───── HTTP access log middleware ─────
@@ -336,12 +377,44 @@ func accessLog(next http.Handler) http.Handler {
 		start := time.Now()
 		lrw := &loggingResponseWriter{ResponseWriter: w, status: 200}
 		next.ServeHTTP(lrw, r)
-		// Skip noisy static requests in logs.
-		if len(r.URL.Path) >= 8 && r.URL.Path[:8] == "/static/" {
+		// Skip noisy static / healthz noise.
+		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/healthz" {
 			return
 		}
-		log.Printf("[%s] %d %s %s (%v)", remoteIP(r), lrw.status, r.Method, r.URL.Path, time.Since(start))
+		userTag := "-"
+		if u := currentUser(r); u != nil {
+			userTag = "@" + u.Username
+		}
+		log.Printf("%s %s %s %s -> %d (%v)",
+			remoteIP(r), userTag, r.Method, r.URL.Path, lrw.status, time.Since(start))
 	})
+}
+
+// logEvent is the structured event logger used by handlers for important
+// non-routine actions (login, register, admin actions, share changes …).
+// Format: `[LEVEL] EVENT actor=… ...`
+func logEvent(level, event string, fields map[string]any) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "[%s] %s", level, event)
+	// Stable key order so log lines diff cleanly
+	keys := make([]string, 0, len(fields))
+	for k := range fields {
+		keys = append(keys, k)
+	}
+	sortStrings(keys)
+	for _, k := range keys {
+		fmt.Fprintf(&b, " %s=%v", k, fields[k])
+	}
+	log.Print(b.String())
+}
+
+func sortStrings(s []string) {
+	// Tiny insertion sort — fields are usually 1-4 keys.
+	for i := 1; i < len(s); i++ {
+		for j := i; j > 0 && s[j-1] > s[j]; j-- {
+			s[j-1], s[j] = s[j], s[j-1]
+		}
+	}
 }
 
 func remoteIP(r *http.Request) string {

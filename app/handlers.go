@@ -133,6 +133,9 @@ func (a *App) handleRegisterPost(w http.ResponseWriter, r *http.Request) {
 		a.render(w, r, "register", form, "註冊失敗:"+err.Error())
 		return
 	}
+	logEvent("INFO", "user_registered", map[string]any{
+		"user": username, "role": role, "status": status, "ip": remoteIP(r),
+	})
 	if status == "approved" {
 		_ = ensureUserDirs(a.Cfg.Storage.DataDir, username)
 		if sess, err := createSession(a.DB, id); err == nil {
@@ -169,19 +172,23 @@ func (a *App) handleLoginPost(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			_, _ = hashPassword(password)
 		}
+		logEvent("WARN", "login_failed", map[string]any{"username": username, "ip": remoteIP(r)})
 		a.render(w, r, "login", nil, "帳號或密碼錯誤")
 		return
 	}
 	if user.Status == "rejected" {
+		logEvent("WARN", "login_blocked", map[string]any{"user": user.Username, "reason": "rejected", "ip": remoteIP(r)})
 		a.render(w, r, "login", nil, "此帳號已被拒絕,請聯絡管理員")
 		return
 	}
 	sess, err := createSession(a.DB, user.ID)
 	if err != nil {
+		logEvent("ERROR", "session_create_failed", map[string]any{"user": user.Username, "err": err.Error()})
 		a.render(w, r, "login", nil, "建立登入階段失敗")
 		return
 	}
 	setSessionCookie(w, sess)
+	logEvent("INFO", "login_ok", map[string]any{"user": user.Username, "ip": remoteIP(r)})
 	if user.Status != "approved" {
 		http.Redirect(w, r, "/pending", http.StatusSeeOther)
 		return
@@ -332,6 +339,11 @@ func (a *App) handleAdminAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown action", http.StatusBadRequest)
 		return
 	}
+	logEvent("INFO", "admin_action", map[string]any{
+		"actor":  self.Username,
+		"target": target.Username,
+		"action": action,
+	})
 	http.Redirect(w, r, "/admin", http.StatusSeeOther)
 }
 
@@ -405,6 +417,13 @@ func (a *App) handleAdminResetPassword(w http.ResponseWriter, r *http.Request) {
 	if self == nil || self.ID != target.ID {
 		_ = deleteAllUserSessions(a.DB, id)
 	}
+	actor := "system"
+	if self != nil {
+		actor = self.Username
+	}
+	logEvent("INFO", "password_reset", map[string]any{
+		"actor": actor, "target": target.Username,
+	})
 	http.Redirect(w, r, "/admin", http.StatusSeeOther)
 }
 
@@ -947,6 +966,12 @@ func (a *App) handleAPISharesAdd(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": err.Error()})
 		return
 	}
+	logEvent("INFO", "notebook_share_added", map[string]any{
+		"actor":      viewer.Username,
+		"notebook":   nbID,
+		"target":     target.Username,
+		"permission": body.Permission,
+	})
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
@@ -968,6 +993,11 @@ func (a *App) handleAPISharesRemove(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
+	logEvent("INFO", "notebook_share_removed", map[string]any{
+		"actor":         viewer.Username,
+		"notebook":      nbID,
+		"target_userid": uid,
+	})
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 

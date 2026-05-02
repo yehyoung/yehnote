@@ -287,7 +287,13 @@ func guiStartServer() {
 	cwd, _ := os.Getwd()
 	logsDir := filepath.Join(cwd, "data", "logs")
 	_ = os.MkdirAll(logsDir, 0o755)
-	if logF, err := os.OpenFile(filepath.Join(logsDir, "tray-server.log"),
+	logPath := filepath.Join(logsDir, "tray-server.log")
+	// Rotate if over 5 MB — keep one .old generation.
+	if info, err := os.Stat(logPath); err == nil && info.Size() > 5*1024*1024 {
+		_ = os.Remove(logPath + ".old")
+		_ = os.Rename(logPath, logPath+".old")
+	}
+	if logF, err := os.OpenFile(logPath,
 		os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
 		cmd.Stdout = logF
 		cmd.Stderr = logF
